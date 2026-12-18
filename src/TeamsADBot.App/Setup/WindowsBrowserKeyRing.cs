@@ -14,10 +14,10 @@ namespace TeamsADBot.App.Setup;
 internal static class WindowsBrowserKeyRing
 {
     internal static string Provision(ServiceRegistrationPlan plan,LocalRoleApproval expected,
-        Guid provisioningReference,Func<bool> currentG09)
+        BrowserKeyRingBinding binding,Func<bool> currentG09)
     {
         ArgumentNullException.ThrowIfNull(currentG09);
-        if(provisioningReference==Guid.Empty||!currentG09()||!expected.SameAs(WindowsEmergencyDisable.Review(plan)))
+        if(!Matches(plan,expected,binding)||!currentG09()||!expected.SameAs(WindowsEmergencyDisable.Review(plan)))
             throw new UnauthorizedAccessException("BROWSER_KEY_RING_APPROVAL");
         using var mutex=WindowsInstallerMutex.Acquire();
         using var identity=WindowsIdentity.GetCurrent();
@@ -48,7 +48,7 @@ internal static class WindowsBrowserKeyRing
             catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
             var ledger=OperationLedger.ForRetainedStorage(layout.AuditDatabase,Ownership);
             string? Admin()=>Current()?sid:null;
-            ledger.RecordManagerChange(provisioningReference,"BROWSER_KEY_RING","PREPARED",null,null,Admin,Current,DateTimeOffset.UtcNow);
+            ledger.RecordBrowserKeyRingProvisioning(binding,"PREPARED",Admin,Current,DateTimeOffset.UtcNow);
             try
             {
                 if(!Current())throw new UnauthorizedAccessException("BROWSER_KEY_RING_APPROVAL");
@@ -56,11 +56,14 @@ internal static class WindowsBrowserKeyRing
                 if(!new BrowserKeyRingFilePolicy(plan.AccountSid).VerifyExisting(layout)||
                     new DirectoryInfo(layout.BrowserKeyRing).EnumerateFileSystemInfos().Any()||!Current())
                     throw new InvalidOperationException("BROWSER_KEY_RING_READBACK");
-                return ledger.RecordManagerChange(provisioningReference,"BROWSER_KEY_RING","APPLIED",null,null,Admin,Current,DateTimeOffset.UtcNow);
+                string receipt=ledger.RecordBrowserKeyRingProvisioning(binding,"APPLIED",Admin,Current,DateTimeOffset.UtcNow);
+                if(!Current()||!ledger.IsCurrentBrowserKeyRingProvisioning(binding))
+                    throw new InvalidOperationException("BROWSER_KEY_RING_RECONCILE");
+                return receipt;
             }
             catch
             {
-                try{ledger.RecordManagerChange(provisioningReference,"BROWSER_KEY_RING","OUTCOME_UNKNOWN",null,null,Admin,Current,DateTimeOffset.UtcNow);}catch{}
+                try{ledger.RecordBrowserKeyRingProvisioning(binding,"OUTCOME_UNKNOWN",Admin,Current,DateTimeOffset.UtcNow);}catch{}
                 throw;
             }
         });
@@ -69,18 +72,32 @@ internal static class WindowsBrowserKeyRing
     // Service-side structural and token proof. Actual user-scope DPAPI
     // roundtrip under SCM and current durable provisioning receipt must be
     // established before installing browser middleware.
-    internal static bool ServiceCurrent(ServiceRegistrationPlan plan,Func<bool> currentApprovedScope)
+    private static bool Matches(ServiceRegistrationPlan plan,LocalRoleApproval? local,BrowserKeyRingBinding binding)=>
+        binding is not null&&binding.IsValid&&local is not null&&binding.InstallationId==local.InstallationReference&&
+        binding.ServiceSid==plan.AccountSid&&binding.ArtifactSha256==plan.ExecutableSha256.ToUpperInvariant();
+
+    internal static bool ServiceCurrent(ServiceRegistrationPlan plan,BrowserKeyRingBinding binding,Func<bool> currentApprovedScope)
     {
         try
         {
             using var impersonated=WindowsIdentity.GetCurrent(true);using var identity=WindowsIdentity.GetCurrent();
             var principal=new WindowsPrincipal(identity);
             var serviceSid=(SecurityIdentifier)new NTAccount("NT SERVICE",ServiceRegistrationPlan.Name).Translate(typeof(SecurityIdentifier));
-            return impersonated is null&&identity.IsAuthenticated&&identity.User?.Value==plan.AccountSid&&
+            bool Storage()=>impersonated is null&&identity.IsAuthenticated&&identity.User?.Value==plan.AccountSid&&
                 !principal.IsInRole(WindowsBuiltInRole.Administrator)&&principal.IsInRole(serviceSid)&&currentApprovedScope()&&
+                Matches(plan,WindowsLocalRoleApproval.Read(plan),binding)&&
                 plan.Layout.Directories.SequenceEqual(LocalPreflight.Layout().Directories)&&
-                new BrowserKeyRingFilePolicy(plan.AccountSid).VerifyExisting(plan.Layout)&&currentApprovedScope();
+                new AuditStorageFilePolicy(plan.AccountSid).VerifyExisting(plan.Layout)&&
+                new BrowserKeyRingFilePolicy(plan.AccountSid).VerifyExisting(plan.Layout);
+            if(!Storage())return false;
+            var ledger=OperationLedger.ForRetainedStorage(plan.Layout.AuditDatabase,Storage);
+            return ledger.IsCurrentBrowserKeyRingProvisioning(binding)&&Storage();
         }
         catch(Exception ex) when(ex is not OutOfMemoryException){return false;}
     }
+    // Call only during a separately approved installed startup. This proves
+    // current-user DPAPI roundtrip, not persisted framework key interoperability.
+    internal static bool ProbeService(ServiceRegistrationPlan plan,BrowserKeyRingBinding binding,Func<bool> currentApprovedScope)=>
+        BrowserKeyRingDpapi.Probe(()=>ServiceCurrent(plan,binding,currentApprovedScope));
+
 }

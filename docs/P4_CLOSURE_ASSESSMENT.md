@@ -99,3 +99,6 @@ Elevated approval review compiled and 737/737 tests passed; artifact quota preve
 
 ## Subsequent checkpoint — CI #121 verified
 Browser proxy/CSRF correction compiled (747 tests) and inactive smoke passed. Validation-only workflow successful, no artifact publication. Optional protected OIDC key-ring candidate added, not provisioned or registered. Durable receipt/current scope, native SCM user-profile DPAPI, Microsoft.Identity.Web, independent reset approval, real Entra/provider and AD acceptance remain blocked; 79 cases unchanged.
+
+## Subsequent checkpoint — user-directed CI pause
+Existing #122 validated protected key-ring candidate (759 tests). Exact bound durable receipt and current-user DPAPI probe authored without compilation or test execution. Native SCM profile, framework persisted key compatibility, Microsoft.Identity.Web, G09 and installed reset composition remain blocked; 79 acceptance cases unchanged. No new Actions runs until explicit authorization.

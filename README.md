@@ -42,3 +42,6 @@ Independent designated-account unlock pilot approval candidate: [scope and activ
 
 ### CI #121 and protected key-ring checkpoint
 [CI #121](https://github.com/r8898278453-coder/new-teamsadbot/actions/runs/49899675368) passed 747 tests, zero compiler warnings/errors, locked restore and inactive smoke. Validation-only (no downloadable artifact); #118 remains the latest published inactive EXE. Optional G09 key-ring provisioning/DPAPI repository guard awaits CI. Reset remains OFF.
+
+### CI pause (user instruction, 2026-12-19)
+CI #122 previously completed successfully (759 tests; zero compiler warnings/errors; inactive smoke; no artifact upload). User requested no further Actions runs due to included storage exhaustion. Source-only development; no workflow changes or dispatch until explicit permission. Exact protected key-ring receipt/DPAPI probe candidate added, uncompiled and untested. Reset remains OFF; #118 remains last known published development EXE.
