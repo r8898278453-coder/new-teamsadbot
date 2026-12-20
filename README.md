@@ -51,3 +51,6 @@ CI remains paused by user; latest verified build #122 (759 tests). Independent r
 
 ### Reset activation audit candidate — CI paused
 Latest verified #122 remains 759 tests. Independent reset activation receipts and cross-feature monotonic revision fence authored; 14 additional cases (48 cumulative unexecuted). No native activation or browser registration. See docs/RESET_PILOT.md. No workflow changes or new Actions runs.
+
+### Protected reset reader / transaction (source-only)
+CI paused by user. Latest verified #122: 759 tests. Protected reset reader and rollback-aware activation transaction candidate added, 15 new unexecuted cases (63 cumulative). No registered native reset caller, no live marker release or browser routes; workflow unchanged.

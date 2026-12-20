@@ -108,3 +108,6 @@ Independent reset policy candidate authored, no installed reader/activation/regi
 
 ## Reset activation audit checkpoint (source-only)
 Separate reset activation audit/receipt candidate and cross-feature write revision fence added; 14 new unexecuted cases (48 cumulative). Latest verified #122 remains 759 tests. No installed reader, service challenge, STOP transition, native browser composition, Microsoft.Identity.Web, G09 or production acceptance. CI remains paused and 79 acceptance IDs unchanged.
+
+## Protected reset reader / transaction checkpoint (source-only)
+Reader and core reset activation/rollback transaction authored; 15 additional unexecuted cases (63 cumulative). #122 remains last verified (759). Native service challenge/ack, G09 independent reader, Microsoft.Identity.Web, SCM DPAPI and installed browser coordinator still blocked. No CI; 79 acceptance IDs unchanged.

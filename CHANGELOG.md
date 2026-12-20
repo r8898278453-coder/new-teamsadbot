@@ -391,3 +391,6 @@
 
 ## 2026-12-20 — reset activation audit candidate (CI paused)
 - Add reset-specific exact PREPARED/APPLIED/terminal receipts, key-ring and emergency fence, issuing administrator binding and shared unlock/reset revision checks. Fourteen unexecuted regression cases. No marker changes, new dependencies or workflow changes.
+
+## 2026-12-20 — protected reset reader and activation transaction (CI paused)
+- Add fixed protected reset approval reader and exact administrator/fence/receipt transaction with independently owned STOP rollback. 15 new unexecuted cases. No native registration, workflow changes or live operations.
