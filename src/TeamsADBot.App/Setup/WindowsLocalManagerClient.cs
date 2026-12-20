@@ -7,6 +7,7 @@ using Microsoft.Win32.SafeHandles;
 using TeamsADBot.Core.Management;
 using TeamsADBot.Core.Configuration;
 using TeamsADBot.Core.Teams;
+using TeamsADBot.Core.Handover;
 
 namespace TeamsADBot.App.Setup;
 
@@ -123,6 +124,61 @@ internal static class WindowsLocalManagerClient
             async (challenge,receipt,ct)=>LocalUnlockManagerCommands.IsAcknowledged(await Exchange(
                 LocalUnlockManagerCommands.AcknowledgeRequest(challenge.ChallengeId,receipt),
                 LocalUnlockManagerCommands.AcknowledgeResponseSize,ct).ConfigureAwait(false)),
+            ()=>WindowsEmergencyDisable.Execute(plan,expected).PersistedStop,cancellationToken).ConfigureAwait(false);
+    }
+
+    // Unregistered reset-only native client candidate. Independent G09 and scope proof required.
+    internal static async Task<LocalResetActivationResult> ActivateResetAsync(ServiceRegistrationPlan plan,
+        LocalRoleApproval expected,ResetPilotPolicy approved,Func<bool> verifiedResetScope,
+        CancellationToken cancellationToken)
+    {
+        using var initial=WindowsIdentity.GetCurrent();
+        string sid=initial.User?.Value??throw new UnauthorizedAccessException("RESET_ADMIN_REQUIRED");
+        var pipePolicy=expected.Record.Snapshot.CreatePipePolicy();
+        bool Admin()
+        {
+            try
+            {
+                using var identity=WindowsIdentity.GetCurrent();using var impersonated=WindowsIdentity.GetCurrent(true);
+                return impersonated is null&&identity.IsAuthenticated&&identity.User?.Value==sid&&
+                    WindowsManagerRoleBootstrap.IsElevated()&&pipePolicy.RoleFor(sid)==LocalManagerRole.Administrator&&
+                    expected.SameAs(WindowsEmergencyDisable.Review(plan));
+            }
+            catch(Exception ex) when(ex is not OutOfMemoryException){return false;}
+        }
+        bool Scope()=>Admin()&&verifiedResetScope()&&
+            WindowsResetApprovalReader.IsCurrent(plan,approved,()=>Admin()&&verifiedResetScope());
+        if(pipePolicy.ServiceSid!=plan.AccountSid||!Scope())throw new UnauthorizedAccessException("RESET_CLIENT_DENIED");
+        using var service=WindowsInstalledServiceProof.Open(plan,Scope);
+        uint pinnedPid=0;
+        long? Fence()=>TeamsADBot.Core.Audit.OperationLedger.ForRetainedStorage(plan.Layout.AuditDatabase,
+            ()=>Scope()&&new AuditStorageFilePolicy(plan.AccountSid).VerifyExisting(plan.Layout)).UnlockEmergencyFence();
+        bool Current()=>Scope()&&(pinnedPid==0||service.Verify(pinnedPid));
+        async Task<byte[]> Exchange(byte[] request,int size,CancellationToken ct)
+        {
+            if(!Current())throw new UnauthorizedAccessException("RESET_CLIENT_DENIED");
+            using var handle=CreateFileW(@"\\.\pipe\"+LocalManagerPipePolicy.PipeName,
+                (uint)LocalManagerPipePolicy.ClientAccess,0,IntPtr.Zero,3,0x401A0000,IntPtr.Zero);
+            if(handle.IsInvalid)throw new InvalidOperationException("LOCAL_MANAGER_PIPE_UNAVAILABLE");
+            using var pipe=new NamedPipeClientStream(PipeDirection.InOut,true,true,handle);
+            if(!GetNamedPipeServerProcessId(handle,out uint pid)||pid==0||!service.Verify(pid)||
+                (pinnedPid!=0&&pinnedPid!=pid))throw new UnauthorizedAccessException("RESET_CLIENT_SERVER");
+            pinnedPid=pid;
+            bool Verify()
+            {
+                if(!Current()||!GetNamedPipeServerProcessId(handle,out uint now)||now!=pinnedPid)return false;
+                var actual=pipe.GetAccessControl();
+                return pipePolicy.Matches(new RawSecurityDescriptor(actual.GetSecurityDescriptorBinaryForm(),0))&&Current();
+            }
+            return await LocalResetActivationClient.ExchangeAsync(pipe,request,size,Verify,ct).ConfigureAwait(false);
+        }
+        return await LocalResetActivationClient.ExecuteAsync(approved,TimeProvider.System,Current,()=>Admin()?sid:null,Fence,
+            async ct=>LocalResetManagerCommands.ParseChallenge(await Exchange(LocalResetManagerCommands.IssueRequest(),
+                LocalResetManagerCommands.ChallengeResponseSize,ct).ConfigureAwait(false),approved,sid,Fence()??throw new UnauthorizedAccessException("RESET_FENCE"),DateTimeOffset.UtcNow),
+            (challenge,guard)=>WindowsResetActivation.Execute(plan,expected,approved,challenge,pinnedPid,guard),
+            async (challenge,receipt,ct)=>LocalResetManagerCommands.IsAcknowledged(await Exchange(
+                LocalResetManagerCommands.AcknowledgeRequest(challenge.ChallengeId,receipt),
+                LocalResetManagerCommands.AcknowledgeResponseSize,ct).ConfigureAwait(false)),
             ()=>WindowsEmergencyDisable.Execute(plan,expected).PersistedStop,cancellationToken).ConfigureAwait(false);
     }
 
