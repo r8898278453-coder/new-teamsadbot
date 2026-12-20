@@ -397,3 +397,6 @@
 
 ## 2026-12-20 — reset service state candidate (CI paused)
 - Add reset-only process challenge, exact admin/receipt acknowledgement, scope/STOP/key-ring revocation and guarded pending transport. 12 unexecuted cases; no registered host/IPC or live operations.
+
+## 2026-12-20 — reset local IPC candidate (CI paused)
+- Fixed reset-only issue/ack framing, same-admin binding, explicit response validation and mutually exclusive write handlers. 11 unexecuted cases. No installed registration or Actions run.

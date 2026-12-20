@@ -114,3 +114,6 @@ Reader and core reset activation/rollback transaction authored; 15 additional un
 
 ## Reset service state checkpoint (source-only)
 Unregistered reset activation state candidate authored, 12 additional unexecuted cases (75 cumulative). Last verified #122 remains 759. Native exclusive-marker contention, mutually exclusive mode composition, G09, IPC, browser/SCM integration and 79 acceptance cases outstanding. No CI.
+
+## Reset IPC source-only checkpoint
+Core reset IPC candidate authored, 11 new unexecuted cases (86 cumulative). #122 remains last verified (759). Native pipe/client/SCM, G09, OIDC and coordinator integration pending; 79 acceptance IDs unchanged. CI paused.

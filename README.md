@@ -57,3 +57,6 @@ CI paused by user. Latest verified #122: 759 tests. Protected reset reader and r
 
 ### Reset service state candidate (CI paused)
 Fresh instance, same-admin challenge/acknowledgement and sticky reset revocation added without installed registration. 12 new cases, 75 cumulative unexecuted; last verified #122 (759). No new CI or workflow changes.
+
+### Reset IPC candidate (CI paused)
+Separate bounded reset issue/ack methods and response validation authored; 11 new cases (86 cumulative unexecuted). Default installed manager still rejects reset; no native client/pipe registration. #122 remains last verified (759). No workflow changes.

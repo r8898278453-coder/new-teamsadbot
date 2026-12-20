@@ -34,7 +34,7 @@ public static class LocalManagerProtocol
 
     public static async Task ServeOverviewOnceAsync(Stream stream,Func<LocalManagerPeer?> currentPeer,
         Func<string,LocalManagerRole?> currentRole,Func<LocalManagerOverview> observe,
-        CancellationToken cancellationToken=default,LocalUnlockManagerCommands? unlock=null)
+        CancellationToken cancellationToken=default,LocalUnlockManagerCommands? unlock=null,LocalResetManagerCommands? reset=null)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(currentPeer);
@@ -50,7 +50,9 @@ public static class LocalManagerProtocol
             throw new InvalidDataException("LOCAL_MANAGER_METHOD_DENIED");
         if(request[4]!=1)
         {
-            if(unlock is null||request[4] is not (2 or 3))throw new InvalidDataException("LOCAL_MANAGER_METHOD_DENIED");
+            if(unlock is not null&&reset is not null)throw new InvalidOperationException("LOCAL_MANAGER_WRITE_MODE_CONFLICT");
+            if(!(unlock is not null&&request[4] is 2 or 3)&&!(reset is not null&&request[4] is 4 or 5))
+                throw new InvalidDataException("LOCAL_MANAGER_METHOD_DENIED");
             LocalManagerPeer? Admin()
             {
                 try
@@ -60,7 +62,8 @@ public static class LocalManagerProtocol
                 }
                 catch{return null;}
             }
-            await unlock.ServeAsync(stream,request[4],Admin,ct).ConfigureAwait(false);
+            if(request[4] is 2 or 3)await unlock!.ServeAsync(stream,request[4],Admin,ct).ConfigureAwait(false);
+            else await reset!.ServeAsync(stream,request[4],Admin,ct).ConfigureAwait(false);
             return;
         }
         ct.ThrowIfCancellationRequested();
