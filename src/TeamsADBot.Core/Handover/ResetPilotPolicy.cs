@@ -21,7 +21,7 @@ public sealed record ResetActivationEvidence(ResetPilotBinding Binding,bool Dura
     bool G09Current,bool EmergencyStopped);
 public sealed record ResetPilotPolicies(TeamsRuntimePolicy Teams,BrowserRuntimePolicy Browser);
 
-// Source-only reset pilot candidate. No live reader, receipt writer,
+// Source-only reset pilot candidate. No live reader, native receipt writer,
 // activation gate or route registration. All references are identifiers for
 // independently reviewed evidence, not signatures or proof by themselves.
 public sealed class ResetPilotPolicy

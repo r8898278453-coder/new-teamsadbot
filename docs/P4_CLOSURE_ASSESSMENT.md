@@ -105,3 +105,6 @@ Existing #122 validated protected key-ring candidate (759 tests). Exact bound du
 
 ## 2026-12-20 source-only checkpoint
 Independent reset policy candidate authored, no installed reader/activation/registration; 18 new test cases unexecuted (34 cumulative since #122). CI remains paused by user, 759 verified tests unchanged. Native reset receipt/IPC, Microsoft.Identity.Web, protected SCM DPAPI and G09 acceptance still blocked; 79 acceptance IDs unchanged.
+
+## Reset activation audit checkpoint (source-only)
+Separate reset activation audit/receipt candidate and cross-feature write revision fence added; 14 new unexecuted cases (48 cumulative). Latest verified #122 remains 759 tests. No installed reader, service challenge, STOP transition, native browser composition, Microsoft.Identity.Web, G09 or production acceptance. CI remains paused and 79 acceptance IDs unchanged.

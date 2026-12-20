@@ -48,3 +48,6 @@ CI #122 previously completed successfully (759 tests; zero compiler warnings/err
 
 ### Source-only checkpoint (2026-12-20)
 CI remains paused by user; latest verified build #122 (759 tests). Independent reset-only policy candidate and paired Teams/browser policy composition added; 18 new cases authored, cumulative 34 unexecuted since #122. No installed reset activation, route registration or build claim. See docs/RESET_PILOT.md and PROJECT_STATUS.md. Workflow unchanged.
+
+### Reset activation audit candidate — CI paused
+Latest verified #122 remains 759 tests. Independent reset activation receipts and cross-feature monotonic revision fence authored; 14 additional cases (48 cumulative unexecuted). No native activation or browser registration. See docs/RESET_PILOT.md. No workflow changes or new Actions runs.

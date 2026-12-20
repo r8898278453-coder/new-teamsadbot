@@ -388,3 +388,6 @@
 
 ## 2026-12-20 — independent reset-only policy candidate (CI paused)
 - Bind reset approval to protected runtime/tunnel scope, G09/key ring, separate Entra web app, exact HTTPS callback, designated actors/targets and independent evidence references. Paired Teams/browser policy requires distinct current reset activation proof. Optional batch flags denied. Eighteen unexecuted cases; no workflow change or activation.
+
+## 2026-12-20 — reset activation audit candidate (CI paused)
+- Add reset-specific exact PREPARED/APPLIED/terminal receipts, key-ring and emergency fence, issuing administrator binding and shared unlock/reset revision checks. Fourteen unexecuted regression cases. No marker changes, new dependencies or workflow changes.

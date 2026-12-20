@@ -45,7 +45,7 @@ public sealed partial class OperationLedger
 INSERT INTO audit_events(event_guid,correlation_id,timestamp_utc,timestamp_local,event_type,actor_windows_sid,outcome,details_json,app_version)
 SELECT $id,$key,$now,$local,'MANAGER_CHANGE',$sid,$outcome,$details,$version
 WHERE NOT EXISTS(SELECT 1 FROM audit_events WHERE event_type='MANAGER_CHANGE' AND correlation_id=$key)
-AND NOT EXISTS(SELECT 1 FROM audit_events WHERE event_type='MANAGER_CHANGE' AND json_extract(details_json,'$.action')='UNLOCK_ACTIVATION'
+AND NOT EXISTS(SELECT 1 FROM audit_events WHERE event_type='MANAGER_CHANGE' AND json_extract(details_json,'$.action') IN ('UNLOCK_ACTIVATION','RESET_ACTIVATION')
  AND (json_extract(details_json,'$.revision') >= $revision OR json_extract(details_json,'$.approvalDigest')=$digest));
 """;
             const string apply="""
@@ -54,7 +54,7 @@ SELECT $id,$key,$now,$local,'MANAGER_CHANGE',$sid,$outcome,$details,$version
 FROM audit_events p JOIN audit_export_outbox o ON o.event_guid=p.event_guid
 WHERE p.correlation_id=$key AND p.event_type='MANAGER_CHANGE' AND p.outcome='PREPARED' AND p.details_json=$details AND p.actor_windows_sid=$sid
 AND NOT EXISTS(SELECT 1 FROM audit_events n WHERE n.event_id>p.event_id AND
- (n.event_type='EMERGENCY_DISABLE' OR (n.event_type='MANAGER_CHANGE' AND json_extract(n.details_json,'$.action') IN ('UNLOCK_ACTIVATION','READ_ONLY_CONFIG'))));
+ (n.event_type='EMERGENCY_DISABLE' OR (n.event_type='MANAGER_CHANGE' AND json_extract(n.details_json,'$.action') IN ('UNLOCK_ACTIVATION','RESET_ACTIVATION','READ_ONLY_CONFIG','REPAIR','UNINSTALL','IPC_ACL'))));
 """;
             const string terminate="""
 INSERT INTO audit_events(event_guid,correlation_id,timestamp_utc,timestamp_local,event_type,actor_windows_sid,outcome,details_json,app_version)
@@ -99,7 +99,7 @@ AND a.event_type=p.event_type AND a.outcome='APPLIED' AND a.details_json=p.detai
 AND ($receipt='' OR a.event_guid=$receipt)
 AND (SELECT count(*) FROM audit_events x WHERE x.correlation_id=$key AND x.event_type='MANAGER_CHANGE')=2
 AND NOT EXISTS(SELECT 1 FROM audit_events n WHERE n.event_id>p.event_id AND n.event_id<>a.event_id AND
- (n.event_type='EMERGENCY_DISABLE' OR (n.event_type='MANAGER_CHANGE' AND json_extract(n.details_json,'$.action') IN ('UNLOCK_ACTIVATION','READ_ONLY_CONFIG'))))
+ (n.event_type='EMERGENCY_DISABLE' OR (n.event_type='MANAGER_CHANGE' AND json_extract(n.details_json,'$.action') IN ('UNLOCK_ACTIVATION','RESET_ACTIVATION','READ_ONLY_CONFIG','REPAIR','UNINSTALL','IPC_ACL'))))
 AND NOT EXISTS(SELECT 1 FROM audit_export_outbox WHERE exported_utc IS NULL AND last_error_code IS NOT NULL)
 AND (SELECT count(*) FROM audit_export_outbox WHERE exported_utc IS NULL)<10000;
 """,("$key",b.ApprovalId.ToString("N")),("$details",UnlockDetails(b)),("$receipt",appliedReceiptId??""))==1;
@@ -135,7 +135,7 @@ AND (SELECT count(*) FROM audit_export_outbox WHERE exported_utc IS NULL)<10000;
 SELECT count(*) FROM audit_events p JOIN audit_export_outbox po ON po.event_guid=p.event_guid
 WHERE p.correlation_id=$key AND p.event_type='MANAGER_CHANGE' AND p.outcome='PREPARED' AND p.details_json=$details
 AND NOT EXISTS(SELECT 1 FROM audit_events n WHERE n.event_id>p.event_id AND
- (n.event_type='EMERGENCY_DISABLE' OR (n.event_type='MANAGER_CHANGE' AND json_extract(n.details_json,'$.action') IN ('UNLOCK_ACTIVATION','READ_ONLY_CONFIG')))
+ (n.event_type='EMERGENCY_DISABLE' OR (n.event_type='MANAGER_CHANGE' AND json_extract(n.details_json,'$.action') IN ('UNLOCK_ACTIVATION','RESET_ACTIVATION','READ_ONLY_CONFIG','REPAIR','UNINSTALL','IPC_ACL')))
  AND NOT (n.event_type='MANAGER_CHANGE' AND n.correlation_id=p.correlation_id AND n.outcome='APPLIED'
  AND n.details_json=p.details_json AND n.actor_windows_sid=p.actor_windows_sid
  AND EXISTS(SELECT 1 FROM audit_export_outbox ao WHERE ao.event_guid=n.event_guid)))
