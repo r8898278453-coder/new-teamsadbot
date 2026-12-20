@@ -532,4 +532,50 @@ public sealed class UnlockPilotPolicyTests
         File.WriteAllBytes(f.MarkerPath,[2]);Assert.False(s.TransportAllowed());Assert.Null(s.Current());
     }
 
+    [Theory]
+    [InlineData("success")]
+    [InlineData("wrongActor")]
+    [InlineData("wrongFence")]
+    [InlineData("wrongBinding")]
+    [InlineData("expired")]
+    [InlineData("lostAck")]
+    [InlineData("applyThrows")]
+    [InlineData("stopFails")]
+    [InlineData("revoked")]
+    public async Task ResetClientOrchestrationNeverRetries(string mode)
+    {
+        var p=ParseReset(ResetRecord());
+        var c=new ResetServiceChallenge(Guid.NewGuid(),p.BindActivation(Guid.NewGuid()),0,Operator,Now.AddMinutes(1));
+        c=mode switch
+        {
+            "wrongActor"=>c with{AdministratorSid=ReadOperator},
+            "wrongFence"=>c with{EmergencyFence=1},
+            "wrongBinding"=>c with{Binding=c.Binding with{Revision=c.Binding.Revision+1}},
+            "expired"=>c with{ExpiresUtc=Now},
+            _=>c
+        };
+        int issues=0,applies=0,acks=0,stops=0;
+        bool current=true;
+        var r=await TeamsADBot.Core.Management.LocalResetActivationClient.ExecuteAsync(p,new ResetClientClock(),
+            ()=>current,()=>Operator,()=>0,
+            _=>{issues++;return Task.FromResult(c);},
+            (_,guard)=>{
+                applies++;Assert.True(guard());
+                if(mode=="applyThrows")throw new IOException("fixture");
+                if(mode=="revoked")current=false;
+                return new ResetActivationResult(true,false,Guid.NewGuid().ToString("N"),null);
+            },
+            (_,_,_)=>{acks++;return Task.FromResult(mode is not ("lostAck" or "stopFails"));},
+            ()=>{stops++;return mode!="stopFails";});
+        bool invalid=mode is "wrongActor" or "wrongFence" or "wrongBinding" or "expired";
+        Assert.Equal(1,issues);Assert.Equal(invalid?0:1,applies);
+        Assert.Equal(mode is "success" or "lostAck" or "stopFails"?1:0,acks);
+        Assert.Equal(invalid||mode=="success"?0:1,stops);
+        Assert.Equal(mode=="success",r.Acknowledged);
+        Assert.Equal(!invalid&&mode is not ("success" or "stopFails"),r.StopConfirmed);
+        Assert.Equal(mode=="stopFails",r.RecoveryRequired);
+    }
+    private sealed class ResetClientClock:TimeProvider
+    {public override DateTimeOffset GetUtcNow()=>Now;}
+
 }

@@ -60,3 +60,6 @@ Fresh instance, same-admin challenge/acknowledgement and sticky reset revocation
 
 ### Reset IPC candidate (CI paused)
 Separate bounded reset issue/ack methods and response validation authored; 11 new cases (86 cumulative unexecuted). Default installed manager still rejects reset; no native client/pipe registration. #122 remains last verified (759). No workflow changes.
+
+## 2026-12-20 — Reset activation client candidate (CI paused)
+Added unregistered LocalResetActivationClient with bounded reset-only exchange, independently observed administrator SID/emergency fence, exact challenge and expiry checks, single apply/ack, independent STOP recovery on any uncertain post-apply result. Nine synthetic orchestration cases authored, not executed; cumulative 95 unexecuted, expected 854 subject to compilation/discovery. Last verified #122: 759. Native pipe/SCM client, parser-specific tests, G09 and browser integration remain pending; no live operations. CI paused, no workflow changes or artifact/billing actions. Original five-hour deadline elapsed; 79 acceptance cases remain blocked.

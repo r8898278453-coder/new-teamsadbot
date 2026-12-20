@@ -117,3 +117,6 @@ Unregistered reset activation state candidate authored, 12 additional unexecuted
 
 ## Reset IPC source-only checkpoint
 Core reset IPC candidate authored, 11 new unexecuted cases (86 cumulative). #122 remains last verified (759). Native pipe/client/SCM, G09, OIDC and coordinator integration pending; 79 acceptance IDs unchanged. CI paused.
+
+## 2026-12-20 — Reset activation client candidate (CI paused)
+Added unregistered LocalResetActivationClient with bounded reset-only exchange, independently observed administrator SID/emergency fence, exact challenge and expiry checks, single apply/ack, independent STOP recovery on any uncertain post-apply result. Nine synthetic orchestration cases authored, not executed; cumulative 95 unexecuted, expected 854 subject to compilation/discovery. Last verified #122: 759. Native pipe/SCM client, parser-specific tests, G09 and browser integration remain pending; no live operations. CI paused, no workflow changes or artifact/billing actions. Original five-hour deadline elapsed; 79 acceptance cases remain blocked.
