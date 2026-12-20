@@ -45,3 +45,6 @@ Independent designated-account unlock pilot approval candidate: [scope and activ
 
 ### CI pause (user instruction, 2026-12-19)
 CI #122 previously completed successfully (759 tests; zero compiler warnings/errors; inactive smoke; no artifact upload). User requested no further Actions runs due to included storage exhaustion. Source-only development; no workflow changes or dispatch until explicit permission. Exact protected key-ring receipt/DPAPI probe candidate added, uncompiled and untested. Reset remains OFF; #118 remains last known published development EXE.
+
+### Source-only checkpoint (2026-12-20)
+CI remains paused by user; latest verified build #122 (759 tests). Independent reset-only policy candidate and paired Teams/browser policy composition added; 18 new cases authored, cumulative 34 unexecuted since #122. No installed reset activation, route registration or build claim. See docs/RESET_PILOT.md and PROJECT_STATUS.md. Workflow unchanged.

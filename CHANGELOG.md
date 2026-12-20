@@ -385,3 +385,6 @@
 
 ## 2026-12-19 — CI paused / key-ring receipt candidate
 - Existing #122: 759/759, zero warnings/errors, inactive smoke, no upload. User requested no further CI. Add exact scope-bound key-ring receipt verification and current-user DPAPI probe with sixteen unexecuted synthetic cases. No workflow changes, actual provisioning or activation.
+
+## 2026-12-20 — independent reset-only policy candidate (CI paused)
+- Bind reset approval to protected runtime/tunnel scope, G09/key ring, separate Entra web app, exact HTTPS callback, designated actors/targets and independent evidence references. Paired Teams/browser policy requires distinct current reset activation proof. Optional batch flags denied. Eighteen unexecuted cases; no workflow change or activation.

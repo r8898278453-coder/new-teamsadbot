@@ -102,3 +102,6 @@ Browser proxy/CSRF correction compiled (747 tests) and inactive smoke passed. Va
 
 ## Subsequent checkpoint — user-directed CI pause
 Existing #122 validated protected key-ring candidate (759 tests). Exact bound durable receipt and current-user DPAPI probe authored without compilation or test execution. Native SCM profile, framework persisted key compatibility, Microsoft.Identity.Web, G09 and installed reset composition remain blocked; 79 acceptance cases unchanged. No new Actions runs until explicit authorization.
+
+## 2026-12-20 source-only checkpoint
+Independent reset policy candidate authored, no installed reader/activation/registration; 18 new test cases unexecuted (34 cumulative since #122). CI remains paused by user, 759 verified tests unchanged. Native reset receipt/IPC, Microsoft.Identity.Web, protected SCM DPAPI and G09 acceptance still blocked; 79 acceptance IDs unchanged.

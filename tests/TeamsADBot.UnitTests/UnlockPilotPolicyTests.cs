@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using TeamsADBot.Core.Configuration;
 using TeamsADBot.Core.Audit;
 using TeamsADBot.Core.Directory;
+using TeamsADBot.Core.Handover;
 using TeamsADBot.Core.Teams;
 using Xunit;
 
@@ -309,6 +310,119 @@ public sealed class UnlockPilotPolicyTests
         Assert.Equal(Tenant,r.TenantId);Assert.Equal("dc01.example.invalid",r.DcFqdn);
         Assert.Equal(1,r.OperatorCount);Assert.Equal(1,r.TargetCount);
         Assert.Null(p.Compose(Proof(p) with{DurableActivationCurrent=false},Now));
+    }
+
+    private static readonly Guid Web=Guid.NewGuid(),ResetInstance=Guid.NewGuid();
+    private static readonly Uri ResetOrigin=new("https://fixture.ngrok-free.app/");
+    private static readonly BrowserKeyRingBinding KeyRing=new(Guid.NewGuid(),Scope.InstallationId,Service,
+        Scope.ArtifactSha256,Guid.NewGuid(),new string('D',64));
+    private static readonly ResetPilotScope ResetScope=new(Scope,KeyRing,ResetOrigin);
+    private static JsonObject ResetConfig()
+    {
+        var c=Config();
+        c["tunnel"]!["assignedHttpsOrigin"]=ResetOrigin.AbsoluteUri;
+        c["handover"]!["webAppClientId"]=Web.ToString("D");
+        c["handover"]!["webAppClientSecret"]="synthetic-fixture-only";
+        c["handover"]!["webAppSecretExpiryUtc"]=Now.AddHours(1).ToString("O");
+        c["handover"]!["redirectUri"]=new Uri(ResetOrigin,"/signin-oidc").AbsoluteUri;
+        return c;
+    }
+    private static JsonObject ResetRecord()
+    {
+        var r=Record();r["mode"]="RESET_ONLY_PILOT";r["revision"]=4;
+        r["webAppId"]=Web.ToString("D");r["origin"]=ResetOrigin.AbsoluteUri;
+        r["redirectUri"]=new Uri(ResetOrigin,"/signin-oidc").AbsoluteUri;
+        r["keyRingProvisioningId"]=KeyRing.ProvisioningId.ToString("D");r["g09EvidenceSha256"]=KeyRing.ApprovalSha256;
+        r["passwordLength"]=16;r["sessionMinutes"]=15;r["autoUnlock"]=false;r["forceChange"]=false;
+        var refs=r["references"]!.AsObject();refs.Remove("delegatedUnlock");refs.Remove("labUnlockAcceptance");
+        refs["G09"]=KeyRing.G09Reference.ToString("D");refs["delegatedReset"]=Ref();refs["labResetAcceptance"]=Ref();
+        refs["providerCredentialPath"]=Ref();refs["browserIdentityAndNoLeak"]=Ref();
+        return r;
+    }
+    private static ResetPilotPolicy ParseReset(JsonObject r,JsonObject? c=null,ResetPilotScope? scope=null)=>
+        ResetPilotPolicy.Parse(JsonSerializer.SerializeToUtf8Bytes(r),JsonSerializer.SerializeToUtf8Bytes(c??ResetConfig()),
+            ReadOnly(),scope??ResetScope,Now);
+    private static ResetActivationEvidence ResetProof(ResetPilotPolicy p)=>
+        new(p.BindActivation(ResetInstance),true,true,true,true,true,false);
+    [Fact]
+    public void IndependentResetPolicyComposesExactSharedScopeWithoutUnlockOrOptionalFlags()
+    {
+        var p=ParseReset(ResetRecord());var pair=Assert.IsType<ResetPilotPolicies>(p.Compose(ResetInstance,ResetProof(p),Now));
+        Assert.Equal(pair.Teams.Revision,pair.Browser.Revision);Assert.Same(pair.Teams.Engineers,pair.Browser.Engineers);
+        Assert.Same(pair.Teams.TargetPolicy,pair.Browser.TargetPolicy);
+        Assert.Equal(ResetOrigin,pair.Teams.ApprovedResetOrigin);Assert.True(pair.Teams.ResetInitiationEnabled);
+        Assert.True(pair.Browser.TargetPolicy.ResetEnabled);Assert.False(pair.Browser.TargetPolicy.UnlockEnabled);
+        Assert.False(pair.Browser.Approval.AutoUnlockApproved);Assert.False(pair.Browser.Approval.ForceChangeApproved);
+        Assert.False(pair.Browser.Approval.AtomicBatchProven);
+        Assert.Equal(EngineerPermissions.Status|EngineerPermissions.Reset,pair.Teams.Engineers.Single(e=>e.ActorOid==Actor).Permissions);
+        Assert.Equal(EngineerPermissions.Status,pair.Teams.Engineers.Single(e=>e.ActorOid==Reader).Permissions);
+        Assert.Equal(Operator,pair.Browser.ResolveOperator(pair.Browser.Engineers.Single(e=>e.ActorOid==Actor)).AdSid);
+        Assert.False(pair.Browser.ResolveOperator(ReadOnly().Engineers[0]).Authorized);
+        Assert.Equal(new[]{Target},pair.Browser.TargetPolicy.PilotAllowlist!.ToArray());
+    }
+    [Theory]
+    [InlineData("G05")]
+    [InlineData("G09")]
+    [InlineData("G12")]
+    [InlineData("providerCredentialPath")]
+    [InlineData("browserIdentityAndNoLeak")]
+    [InlineData("labResetAcceptance")]
+    [InlineData("deniedUnrelatedRights")]
+    public void ResetRequiresAllIndependentGateReferences(string field)
+    {
+        var r=ResetRecord();r["references"]!.AsObject().Remove(field);
+        Assert.Throws<InvalidDataException>(()=>ParseReset(r));
+    }
+    [Theory]
+    [InlineData("mode","UNLOCK_ONLY_PILOT")]
+    [InlineData("origin","https://other.ngrok-free.app/")]
+    [InlineData("redirectUri","https://fixture.ngrok-free.app/other")]
+    [InlineData("webAppId","00000000-0000-0000-0000-000000000001")]
+    [InlineData("g09EvidenceSha256","bad")]
+    [InlineData("keyRingProvisioningId","00000000-0000-0000-0000-000000000001")]
+    public void ResetApprovalCannotSubstituteScope(string field,string value)
+    {
+        var r=ResetRecord();r[field]=value;Assert.Throws<InvalidDataException>(()=>ParseReset(r));
+    }
+    [Fact]
+    public void ResetDeniesOptionalBatchFlagsAndExpandedTarget()
+    {
+        var r=ResetRecord();r["autoUnlock"]=true;Assert.Throws<InvalidDataException>(()=>ParseReset(r));
+        r=ResetRecord();r["forceChange"]=true;Assert.Throws<InvalidDataException>(()=>ParseReset(r));
+        r=ResetRecord();r["targetGuids"]=new JsonArray(JsonValue.Create(Protected.ToString("D")));
+        Assert.Throws<InvalidDataException>(()=>ParseReset(r));
+    }
+    [Fact]
+    public void ResetDeniesExpiredWebSecretAndBotAppReuse()
+    {
+        var c=ResetConfig();c["handover"]!["webAppSecretExpiryUtc"]=Now.ToString("O");
+        Assert.Throws<InvalidDataException>(()=>ParseReset(ResetRecord(),c));
+        c=ResetConfig();c["handover"]!["webAppClientId"]=Bot.ToString("D");
+        Assert.Throws<InvalidDataException>(()=>ParseReset(ResetRecord(),c));
+    }
+    [Fact]
+    public void ResetCannotComposeFromUnlockOrStaleOrRevokedEvidence()
+    {
+        var p=ParseReset(ResetRecord());var e=ResetProof(p);
+        Assert.Null(p.Compose(ResetInstance,e with{DurableResetActivationCurrent=false},Now));
+        Assert.Null(p.Compose(ResetInstance,e with{ServiceAndTunnelCurrent=false},Now));
+        Assert.Null(p.Compose(ResetInstance,e with{KeyRingReceiptCurrent=false},Now));
+        Assert.Null(p.Compose(ResetInstance,e with{BrowserAuthenticationCurrent=false},Now));
+        Assert.Null(p.Compose(ResetInstance,e with{G09Current=false},Now));
+        Assert.Null(p.Compose(ResetInstance,e with{EmergencyStopped=true},Now));
+        Assert.Null(p.Compose(Guid.NewGuid(),e,Now));
+        Assert.Null(p.Compose(ResetInstance,e,Now.AddMinutes(30)));
+        Assert.Null(p.Compose(ResetInstance,e with{Binding=e.Binding with{ApprovalSha256=Parse(Record()).ApprovalSha256}},Now));
+    }
+    [Fact]
+    public void ResetRejectsDifferentKeyRingAndStricterUnimplementedLimits()
+    {
+        var c=ResetConfig();c["security"]!["rateLimits"]!["resetPerHourPerEngineer"]=1;
+        Assert.Throws<InvalidDataException>(()=>ParseReset(ResetRecord(),c));
+        Assert.Throws<InvalidDataException>(()=>ParseReset(ResetRecord(),scope:ResetScope with{
+            KeyRing=KeyRing with{InstallationId=Guid.NewGuid()}}));
+        var r=ResetRecord();r["references"]!["G12"]=r["references"]!["G05"]!.GetValue<string>();
+        Assert.Throws<InvalidDataException>(()=>ParseReset(r));
     }
 
 }
