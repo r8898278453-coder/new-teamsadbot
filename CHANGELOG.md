@@ -394,3 +394,6 @@
 
 ## 2026-12-20 — protected reset reader and activation transaction (CI paused)
 - Add fixed protected reset approval reader and exact administrator/fence/receipt transaction with independently owned STOP rollback. 15 new unexecuted cases. No native registration, workflow changes or live operations.
+
+## 2026-12-20 — reset service state candidate (CI paused)
+- Add reset-only process challenge, exact admin/receipt acknowledgement, scope/STOP/key-ring revocation and guarded pending transport. 12 unexecuted cases; no registered host/IPC or live operations.

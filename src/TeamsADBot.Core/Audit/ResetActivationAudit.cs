@@ -123,4 +123,36 @@ AND (SELECT count(*) FROM audit_export_outbox WHERE exported_utc IS NULL)<10000;
         }
         catch(Exception ex) when(ex is not OutOfMemoryException){return false;}
     }
+    // Transport continuity only. Exact pending receipt or applied pair;
+    // never a substitute for acknowledgement or dispatch authority.
+    public bool HasCurrentResetPreparation(ResetPilotBinding b,long emergencyFence,string expectedAdminSid,DateTimeOffset now)
+    {
+        if(!ValidResetBinding(b)||emergencyFence<0||SearchSid(expectedAdminSid)!=expectedAdminSid||
+            expectedAdminSid==b.KeyRing.ServiceSid||retainedStorageApproved is null||
+            now<b.IssuedUtc||now>=b.ExpiresUtc)return false;
+        try
+        {
+            if(!IsCurrentBrowserKeyRingProvisioning(b.KeyRing))return false;
+            using var db=Open();using var tx=db.BeginTransaction(deferred:true);
+            bool matched=Count(db,tx,"""
+SELECT count(*) FROM audit_events p JOIN audit_export_outbox po ON po.event_guid=p.event_guid
+WHERE p.correlation_id=$key AND p.event_type='MANAGER_CHANGE' AND p.outcome='PREPARED'
+AND p.details_json=$details AND p.actor_windows_sid=$sid AND p.timestamp_utc<=$now
+AND (SELECT coalesce(max(event_id),0) FROM audit_events WHERE event_type='EMERGENCY_DISABLE')=$fence
+AND NOT EXISTS(SELECT 1 FROM audit_events n WHERE n.event_id>p.event_id AND
+ (n.event_type='EMERGENCY_DISABLE' OR (n.event_type='MANAGER_CHANGE' AND json_extract(n.details_json,'$.action')
+ IN ('RESET_ACTIVATION','UNLOCK_ACTIVATION','READ_ONLY_CONFIG','BROWSER_KEY_RING','REPAIR','UNINSTALL','IPC_ACL','STOP','RESTART')))
+ AND NOT (n.event_type='MANAGER_CHANGE' AND n.correlation_id=p.correlation_id AND n.outcome='APPLIED'
+ AND n.details_json=p.details_json AND n.actor_windows_sid=p.actor_windows_sid AND n.timestamp_utc>=$nowStart AND n.timestamp_utc<=$now
+ AND EXISTS(SELECT 1 FROM audit_export_outbox ao WHERE ao.event_guid=n.event_guid)))
+AND (SELECT count(*) FROM audit_events x WHERE x.correlation_id=$key AND x.event_type='MANAGER_CHANGE') IN (1,2)
+AND NOT EXISTS(SELECT 1 FROM audit_export_outbox WHERE exported_utc IS NULL AND last_error_code IS NOT NULL)
+AND (SELECT count(*) FROM audit_export_outbox WHERE exported_utc IS NULL)<10000;
+""",("$key",b.ApprovalId.ToString("N")),("$details",ResetDetails(b,emergencyFence)),
+                ("$sid",expectedAdminSid),("$fence",emergencyFence),("$now",Utc(now)),("$nowStart",Utc(b.IssuedUtc)))==1;
+            RequireOperationalRetainedStorage();return matched;
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException){return false;}
+    }
+
 }

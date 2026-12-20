@@ -111,3 +111,6 @@ Separate reset activation audit/receipt candidate and cross-feature write revisi
 
 ## Protected reset reader / transaction checkpoint (source-only)
 Reader and core reset activation/rollback transaction authored; 15 additional unexecuted cases (63 cumulative). #122 remains last verified (759). Native service challenge/ack, G09 independent reader, Microsoft.Identity.Web, SCM DPAPI and installed browser coordinator still blocked. No CI; 79 acceptance IDs unchanged.
+
+## Reset service state checkpoint (source-only)
+Unregistered reset activation state candidate authored, 12 additional unexecuted cases (75 cumulative). Last verified #122 remains 759. Native exclusive-marker contention, mutually exclusive mode composition, G09, IPC, browser/SCM integration and 79 acceptance cases outstanding. No CI.

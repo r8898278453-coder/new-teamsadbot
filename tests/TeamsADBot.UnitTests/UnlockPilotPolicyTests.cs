@@ -425,4 +425,111 @@ public sealed class UnlockPilotPolicyTests
         Assert.Throws<InvalidDataException>(()=>ParseReset(r));
     }
 
+    private sealed class ResetServiceFixture:IDisposable
+    {
+        private sealed class Paths:IProtectedPathVerifier{public bool IsApproved(string path,bool directory)=>true;}
+        private sealed class Clock(ResetServiceFixture owner):TimeProvider
+        {public override DateTimeOffset GetUtcNow()=>owner.Time;}
+        private readonly string folder=Path.Combine(Path.GetTempPath(),"teamsadbot-reset-service-"+Guid.NewGuid().ToString("N"));
+        private string Db=>Path.Combine(folder,"audit.db");
+        public string MarkerPath=>Path.Combine(folder,"emergency-write-stop");
+        public DateTimeOffset Time=Now;
+        public bool ScopeCurrent=true,Storage=true;
+        public string? Admin=Operator;
+        public readonly ResetPilotPolicy Policy=ParseReset(ResetRecord());
+        public ResetServiceFixture()
+        {
+            System.IO.Directory.CreateDirectory(folder);
+            using(var file=new FileStream(Db,FileMode.CreateNew,FileAccess.Write,FileShare.None)){}
+            var l=new OperationLedger(Db);l.InitializeFreshEmpty();l.PrepareFreshRetainedSidecars();
+            File.WriteAllBytes(MarkerPath,[1]);l=Ledger();
+            l.RecordBrowserKeyRingProvisioning(KeyRing,"PREPARED",()=>Operator,()=>true,Now);
+            l.RecordBrowserKeyRingProvisioning(KeyRing,"APPLIED",()=>Operator,()=>true,Now);
+        }
+        public OperationLedger Ledger()=>OperationLedger.ForRetainedStorage(Db,()=>Storage);
+        public ResetServiceActivation Service()=>new(Ledger(),new UnlockActivationMarker(folder,new Paths()),new Clock(this),_=>ScopeCurrent);
+        public ResetServiceChallenge Issue(ResetServiceActivation s)=>Assert.IsType<ResetServiceChallenge>(s.TryIssue(Policy,()=>Admin));
+        public string Apply(ResetServiceChallenge c)
+        {
+            var r=ResetActivationTransaction.Execute(Ledger(),c.Binding,c.EmergencyFence,c.AdministratorSid,
+                new UnlockActivationMarker(folder,new Paths()),()=>Admin,()=>ScopeCurrent,()=>true,new Clock(this));
+            Assert.True(r.ReadyForServiceAcknowledgement);return Assert.IsType<string>(r.AppliedReceiptId);
+        }
+        public void Dispose()=>System.IO.Directory.Delete(folder,true);
+    }
+    [Fact]
+    public void ResetServiceRequiresExactAcknowledgementBeforePublicPolicy()
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();
+        Assert.True(s.ReadOnlyAllowed());var c=f.Issue(s);Assert.False(s.ReadOnlyAllowed());Assert.Null(s.Current());
+        Assert.True(s.TransportAllowed());var r=f.Apply(c);Assert.True(s.TransportAllowed());Assert.Null(s.Current());
+        Assert.True(s.Acknowledge(c,r,()=>f.Admin));
+        var pair=Assert.IsType<ResetPilotPolicies>(s.Current());Assert.True(pair.Teams.ResetInitiationEnabled);
+        Assert.False(pair.Teams.TargetPolicy.UnlockEnabled);Assert.False(s.Acknowledge(c,r,()=>f.Admin));
+    }
+    [Fact]
+    public void ResetServiceWrongActorCannotConsumeChallenge()
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();var c=f.Issue(s);var r=f.Apply(c);
+        Assert.False(s.Acknowledge(c,r,()=>ReadOperator));Assert.Equal(ResetServiceState.AwaitingAdministrator,s.State);
+        Assert.True(s.Acknowledge(c,r,()=>f.Admin));
+    }
+    [Fact]
+    public void ResetServiceWrongReceiptConsumesChallenge()
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();var c=f.Issue(s);var r=f.Apply(c);
+        Assert.False(s.Acknowledge(c,Guid.NewGuid().ToString("N"),()=>f.Admin));Assert.Equal(ResetServiceState.Revoked,s.State);
+        Assert.False(s.Acknowledge(c,r,()=>f.Admin));Assert.Null(s.Current());
+    }
+    [Theory]
+    [InlineData("scope")]
+    [InlineData("storage")]
+    [InlineData("stop")]
+    [InlineData("child")]
+    [InlineData("expiry")]
+    public void ResetServiceRevocationIsSticky(string mode)
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();var c=f.Issue(s);var r=f.Apply(c);
+        Assert.True(s.Acknowledge(c,r,()=>f.Admin));
+        switch(mode)
+        {
+            case "scope":f.ScopeCurrent=false;break;
+            case "storage":f.Storage=false;break;
+            case "stop":File.WriteAllBytes(f.MarkerPath,[1]);break;
+            case "child":s.ChildLost();break;
+            case "expiry":f.Time=Now.AddMinutes(30);break;
+        }
+        Assert.Null(s.Current());Assert.Equal(ResetServiceState.Revoked,s.State);
+        f.ScopeCurrent=true;f.Storage=true;f.Time=Now;File.WriteAllBytes(f.MarkerPath,[0]);
+        Assert.Null(s.Current());Assert.False(s.TransportAllowed());
+    }
+    [Fact]
+    public void ResetServiceRejectsUnexpectedReleaseAndRestartAdoption()
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();f.Issue(s);File.WriteAllBytes(f.MarkerPath,[0]);
+        Assert.False(s.TransportAllowed());Assert.Null(s.Current());Assert.Equal(ResetServiceState.Revoked,s.State);
+        var fresh=f.Service();Assert.Equal(ResetServiceState.RecoveryRequired,fresh.State);
+        Assert.Null(fresh.TryIssue(f.Policy,()=>f.Admin));Assert.Null(fresh.Current());
+    }
+    [Fact]
+    public void ResetServiceChallengeExpiresWithoutAcknowledgement()
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();var c=f.Issue(s);var r=f.Apply(c);
+        f.Time=c.ExpiresUtc;Assert.False(s.Acknowledge(c,r,()=>f.Admin));Assert.Null(s.Current());
+    }
+    [Fact]
+    public void ResetServiceEmergencyFenceRevokesPendingChallenge()
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();f.Issue(s);
+        f.Ledger().RecordEmergencyDisable(()=>Operator,()=>true,()=>true,Now);
+        Assert.False(s.TransportAllowed());Assert.Equal(ResetServiceState.Revoked,s.State);
+    }
+    [Fact]
+    public void ResetServiceCorruptMarkerAfterPreparationNeverPreservesTransport()
+    {
+        using var f=new ResetServiceFixture();var s=f.Service();var c=f.Issue(s);
+        f.Ledger().RecordResetActivation(c.Binding,c.EmergencyFence,c.AdministratorSid,"PREPARED",()=>f.Admin,()=>true,()=>true,Now);
+        File.WriteAllBytes(f.MarkerPath,[2]);Assert.False(s.TransportAllowed());Assert.Null(s.Current());
+    }
+
 }

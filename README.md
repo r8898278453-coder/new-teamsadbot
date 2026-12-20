@@ -54,3 +54,6 @@ Latest verified #122 remains 759 tests. Independent reset activation receipts an
 
 ### Protected reset reader / transaction (source-only)
 CI paused by user. Latest verified #122: 759 tests. Protected reset reader and rollback-aware activation transaction candidate added, 15 new unexecuted cases (63 cumulative). No registered native reset caller, no live marker release or browser routes; workflow unchanged.
+
+### Reset service state candidate (CI paused)
+Fresh instance, same-admin challenge/acknowledgement and sticky reset revocation added without installed registration. 12 new cases, 75 cumulative unexecuted; last verified #122 (759). No new CI or workflow changes.
