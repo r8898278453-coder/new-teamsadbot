@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using TeamsADBot.Core.Audit;
 using TeamsADBot.Core.Teams;
+using TeamsADBot.Core.Tunnel;
 
 namespace TeamsADBot.Core.Handover;
 
@@ -14,7 +15,7 @@ public sealed record G09Evidence(BrowserKeyRingBinding Binding,DateTimeOffset Is
     public static G09Evidence Parse(ReadOnlyMemory<byte> bytes,UnlockPilotScope scope,Uri origin,DateTimeOffset now)
     {
         if(bytes.IsEmpty||bytes.Length>MaxBytes||scope is null||origin is null||!origin.IsAbsoluteUri||
-            origin.Scheme!="https")throw Invalid();
+            !TunnelLaunchPolicy.IsAssignedOrigin(origin))throw Invalid();
         using var doc=JsonDocument.Parse(bytes);
         var r=doc.RootElement;
         string[] fields=["version","mode","provisioningId","g09Reference","installationId","serviceSid",
@@ -35,7 +36,7 @@ public sealed record G09Evidence(BrowserKeyRingBinding Binding,DateTimeOffset Is
             S("mode")!="G09_BROWSER_HANDOVER"||Id("installationId")!=scope.InstallationId||
             S("serviceSid")!=scope.ServiceSid||S("artifactSha256")!=scope.ArtifactSha256||
             S("runtimePackageSha256")!=scope.RuntimePackageSha256||S("tunnelApprovalSha256")!=scope.TunnelApprovalSha256||
-            S("origin")!=origin.AbsoluteUri||issued>now||expires<=now||expires-issued>TimeSpan.FromHours(1)||
+            S("origin")!=origin.AbsoluteUri||issued>now||expires<=now||expires<=issued||expires>scope.TunnelExpiresUtc||expires-issued>TimeSpan.FromHours(1)||
             refs.Distinct().Count()!=refs.Length)throw Invalid();
         var binding=new BrowserKeyRingBinding(provisioning,scope.InstallationId,scope.ServiceSid,
             scope.ArtifactSha256,g09,Convert.ToHexString(SHA256.HashData(bytes.Span)));
