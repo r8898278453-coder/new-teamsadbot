@@ -18,6 +18,7 @@ internal sealed class WindowsUnlockServiceActivation
     internal WindowsUnlockServiceActivation(ServiceRegistrationPlan plan,OperationLedger ledger,
         Func<bool> serviceAndTunnelCurrent)
     {
+        WindowsServiceWriteMode.Claim(ServiceWriteMode.Unlock);
         var paths=new WindowsConfigPathVerifier(plan.Layout.DataRoot,plan.AccountSid);
         var marker=new UnlockActivationMarker(plan.Layout.DataRoot,new ExactPaths(paths,plan));
         gate=new(ledger,marker,TimeProvider.System,p=>serviceAndTunnelCurrent()&&

@@ -20,6 +20,7 @@ internal sealed class WindowsResetServiceActivation
         Func<UnlockPilotScope?> runtimeScope,Uri origin,Func<bool> serviceAndTunnelCurrent,
         Func<bool> browserAuthenticationCurrent)
     {
+        WindowsServiceWriteMode.Claim(ServiceWriteMode.Reset);
         var paths=new WindowsConfigPathVerifier(plan.Layout.DataRoot,plan.AccountSid);
         var marker=new UnlockActivationMarker(plan.Layout.DataRoot,new ExactPaths(paths,plan));
         bool Current(ResetPilotPolicy policy)
